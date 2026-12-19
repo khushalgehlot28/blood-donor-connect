@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood Donor Connect — Demo</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#fff5f5;color:#2a1215}
+header{background:#8f1220;color:#fff;padding:20px}main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 12px #0001}
+input,select,button{width:100%;padding:11px;margin:6px 0;border:1px solid #e3c2c6;border-radius:9px;font:inherit}
+button{background:#c01628;color:#fff;border:0;cursor:pointer;font-weight:600}button.alt{background:#fde8ea;color:#8f1220;width:auto;padding:7px 10px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;background:#fde8ea;font-size:.85rem;margin-right:4px}
+.row{border-top:1px solid #f3e2e4;padding:10px 0}@media(min-width:800px){.cols{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}}
+</style></head><body><header><h1>🩸 Blood Donor Connect</h1><p>Demo only — all donors/requests are fictional. In a real deployment, contact details are shared only with donor consent.</p></header>
+<main><div class="cols">
+<section class="card"><h2>Find matching donors</h2>
+<label>Recipient blood group</label><select id="group"><option>O-</option><option>O+</option><option>A-</option><option selected>A+</option><option>B-</option><option>B+</option><option>AB-</option><option>AB+</option></select>
+<input id="city" value="Jaipur" aria-label="City"><button onclick="search()">Search eligible compatible donors</button>
+<h2>Register as donor (demo)</h2><input id="name" placeholder="Name"><input id="dcity" placeholder="City">
+<input id="age" type="number" placeholder="Age (18–65)"><input id="weight" type="number" placeholder="Weight kg (≥50)">
+<button onclick="register()">Register</button><p id="msg" role="status"></p></section>
+<section class="card"><h2>Matches</h2><div id="matches">Run a search.</div>
+<h2>Open requests</h2><div id="requests"></div></section></div></main>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function search(){const r=await fetch(`/api/match?group=${encodeURIComponent($('group').value)}&city=${encodeURIComponent($('city').value)}`);const d=await r.json();
+$('matches').innerHTML=(d.matches||[]).map(m=>`<div class="row"><strong>${esc(m.name)}</strong> <span class="badge">${esc(m.blood_group)}</span><span class="badge">${esc(m.city)}</span>${m.exact_match?'<span class="badge">exact match</span>':''}${m.same_city?'<span class="badge">same city</span>':''}<br><small>${m.days_since_donation==null?'Never donated':'Last donated '+m.days_since_donation+' days ago'}</small></div>`).join('')||'No eligible compatible donors found.';}
+async function loadRequests(){const d=await (await fetch('/api/requests')).json();
+$('requests').innerHTML=d.requests.map(r=>`<div class="row"><strong>${esc(r.blood_group)}</strong> · ${r.units} unit(s) · ${esc(r.city)} · ${esc(r.hospital)} <span class="badge">${esc(r.status)}</span>
+${r.status==='open'?`<button class="alt" onclick="closeReq(${r.id})">Mark fulfilled</button>`:''}</div>`).join('');}
+async function closeReq(id){await fetch(`/api/requests/${id}/status`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'fulfilled'})});loadRequests();}
+async function register(){const r=await fetch('/api/donors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value,blood_group:$('group').value,city:$('dcity').value,age:+$('age').value,weight_kg:+$('weight').value})});
+const d=await r.json();$('msg').textContent=r.ok?'Registered (demo). Run search to see matches.':(d.errors||[d.error]).join('; ');}
+search();loadRequests();
+</script></body></html>
